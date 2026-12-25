@@ -15,7 +15,11 @@ $action = New-ScheduledTaskAction -Execute $pythonw -Argument '-m ai_daily_diges
 # The laptop is usually asleep at 08:00 and rarely rebooted, so the daily trigger alone
 # is not enough: logon covers cold boots, StartWhenAvailable covers wake-ups after 08:00.
 # The run itself is idempotent and backfills any missing day of the past week.
-$triggerDaily = New-ScheduledTaskTrigger -Daily -At 08:00
+$firstRun = (Get-Date).Date.AddHours(8)
+if ($firstRun -le (Get-Date)) { $firstRun = $firstRun.AddDays(1) }
+$triggerDaily = New-ScheduledTaskTrigger -Daily -At $firstRun
+# Without Z or an offset the boundary is wall-clock time, so 08:00 holds in any time zone.
+$triggerDaily.StartBoundary = $firstRun.ToString("yyyy-MM-ddTHH:mm:ss", [cultureinfo]::InvariantCulture)
 $triggerLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 
 $settings = New-ScheduledTaskSettingsSet `
