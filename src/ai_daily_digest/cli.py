@@ -74,14 +74,20 @@ def dida_section(cfg: Config) -> list[str]:
     """Upcoming 滴答清单 tasks, as of the moment the digest is written."""
     today = datetime.now().date()
     try:
-        tasks = dida.due_tasks(cfg, today)
+        skipped: list[str] = []
+        tasks = dida.due_tasks(cfg, today, skipped=skipped)
+        if skipped:
+            log.warning("dida: %d list(s) unreadable", len(skipped))
+        return dida.render_section(tasks, today, cfg.dida_due_days, skipped)
     except dida.NotConfigured as exc:
         log.info("dida skipped: %s", exc)
         return []
     except dida.DidaError as exc:
         log.warning("dida failed: %s", exc)
         return [f"## 滴答清单：{cfg.dida_due_days} 天内到期", "", f"> 读取失败：{exc}", ""]
-    return dida.render_section(tasks, today, cfg.dida_due_days)
+    except Exception as exc:
+        log.warning("unexpected dida failure: %s", type(exc).__name__)
+        return [f"## 滴答清单：{cfg.dida_due_days} 天内到期", "", "> 读取失败，请检查滴答清单。", ""]
 
 
 def _write_atomic(path: Path, text: str) -> None:
@@ -183,15 +189,23 @@ def run_dida(cfg: Config, args, today: date) -> int:
         if args.dida_command == "auth":
             dida.authorize(cfg)
             print("已授权。")
+        elif args.dida_command == "token":
+            dida.configure_token(cfg)
+            print("令牌已验证并保存。")
         elif args.dida_command == "lists":
             print("\n".join(p["name"] for p in dida.projects(cfg)))
         elif args.dida_command == "due":
             days = args.days if args.days is not None else cfg.dida_due_days
-            print("\n".join(dida.render_section(dida.due_tasks(cfg, today, days), today, days)))
+            skipped: list[str] = []
+            tasks = dida.due_tasks(cfg, today, days, skipped)
+            print("\n".join(dida.render_section(tasks, today, days, skipped)))
         else:
             task = dida.add_task(cfg, args.title, quadrant=args.quadrant, due=args.due,
                                  due_time=args.time, project=args.project, note=args.note)
-            print(f"已添加：{task.get('title')}（{dida.QUADRANT_NAMES[args.quadrant]}，id {task.get('id')}）")
+            if task is None:
+                print("已提交，但滴答没有返回任务详情，请在滴答清单中核对，不要直接重试。")
+            else:
+                print(f"已添加：{task.get('title')}（{dida.QUADRANT_NAMES[args.quadrant]}，id {task.get('id')}）")
     except dida.DidaError as exc:
         print(f"滴答清单：{exc}")
         return 1
@@ -220,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("latest", help="rewrite the 最新日报 entry note")
     dd = sub.add_parser("dida", help="滴答清单: authorize, list upcoming tasks, add a task")
     dsub = dd.add_subparsers(dest="dida_command", required=True)
+    dsub.add_parser("token", help="验证并保存个人 API Token（隐藏输入）")
     dsub.add_parser("auth", help="log in once in the browser")
     due = dsub.add_parser("due", help="print open tasks due soon")
     due.add_argument("--days", type=int)
@@ -235,16 +250,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cfg = load_config()
-    cfg.state_dir.mkdir(parents=True, exist_ok=True)
-    handlers: list[logging.Handler] = [logging.FileHandler(cfg.state_dir / "digest.log", encoding="utf-8")]
     if sys.stdout:  # pythonw has no console
         sys.stdout.reconfigure(encoding="utf-8")
-        handlers.append(logging.StreamHandler(sys.stdout))
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
-
     today = datetime.now().date()
     if args.command == "dida":
         return run_dida(cfg, args, today)
+    cfg.state_dir.mkdir(parents=True, exist_ok=True)
+    handlers: list[logging.Handler] = [logging.FileHandler(cfg.state_dir / "digest.log", encoding="utf-8")]
+    if sys.stdout:
+        handlers.append(logging.StreamHandler(sys.stdout))
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
+
     if args.command == "invest":
         print("\n".join(invest.section(cfg, today, force=args.force)) or "投资研究未启用或仓库不存在。")
         return 0

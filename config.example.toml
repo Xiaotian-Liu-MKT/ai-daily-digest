@@ -1,13 +1,19 @@
 # Copy to config.toml (git-ignored) and fill in. Every key of Config in
 # src/ai_daily_digest/config.py can be overridden here.
 
-# 滴答清单: create an app at https://developer.dida365.com/manage and set its
+# 滴答清单个人接入：在网页版头像 → 设置 → 账号 → API Token 创建令牌。
+#   .venv\Scripts\python -m ai_daily_digest dida token
+# 令牌保存在本地 state/dida_token.json，不要填进本文件。用 dida due 核对到期任务。
+# OAuth alternative: create an app at https://developer.dida365.com/manage and set its
 # OAuth redirect URL to the value of dida_redirect_uri, then run
 #   .venv\Scripts\python -m ai_daily_digest dida auth
 dida_client_id = ""
 dida_client_secret = ""
-dida_redirect_uri = "http://127.0.0.1:8765/callback"
+dida_redirect_uri = "http://127.0.0.1:8766/callback"
 dida_due_days = 7
+# 账号所在时区及其 UTC 偏移（小时），用于新建全天任务，两项需一致。
+# dida_timezone = "Asia/Shanghai"
+# dida_utc_offset = 8
 
 # Shelved projects: reports describe them but list no follow-ups.
 shelved_projects = []

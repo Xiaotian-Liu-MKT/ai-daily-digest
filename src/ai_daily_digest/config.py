@@ -31,8 +31,11 @@ class Config:
     # 滴答清单. The client id/secret come from developer.dida365.com and live in config.toml.
     dida_client_id: str = ""
     dida_client_secret: str = ""
-    dida_redirect_uri: str = "http://127.0.0.1:8765/callback"
+    dida_redirect_uri: str = "http://127.0.0.1:8766/callback"
     dida_due_days: int = 7
+    # Time zone of the 滴答清单 account and its hours ahead of UTC; dates new all-day tasks.
+    dida_timezone: str = "Asia/Shanghai"
+    dida_utc_offset: float = 8
     # API priority -> quadrant of the app's matrix view (its default rules).
     dida_quadrants: dict = field(default_factory=lambda: {"5": 1, "3": 2, "1": 3, "0": 4})
     # Daily investment scan: re-run the sibling investment-research repo, then ask Codex what changed.

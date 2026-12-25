@@ -204,7 +204,7 @@ def test_dida_add_task_sends_quadrant_as_priority_and_all_day_due(monkeypatch):
     monkeypatch.setattr(dida, "_api", lambda cfg, method, path, payload=None: sent.update(payload) or payload)
     dida.add_task(Config(), "交稿", quadrant=2, due=date(2026, 10, 15))
     assert sent["priority"] == 3 and sent["isAllDay"] is True and "projectId" not in sent
-    assert dida.parse_due(sent["dueDate"]).astimezone().date() == date(2026, 10, 15)
+    assert dida.all_day_date(dida.parse_due(sent["dueDate"])) == date(2026, 10, 15)
 
 
 def test_dida_timeout_is_a_recoverable_dida_error(monkeypatch):
